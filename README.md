@@ -92,6 +92,86 @@ most fires twenty-five simultaneous redemptions of a single code at a real
 database and asserts that exactly one redemption, one ledger entry and one
 balance exist afterwards.
 
+## Develop locally
+
+### Prerequisites
+
+- Node.js 22 or newer and pnpm 11.9.0 (the version declared by `package.json`).
+- Docker Compose v2 for the local PostgreSQL and Mailpit services.
+
+### Setup and run
+
+From the repository root:
+
+```sh
+cp .env.example .env
+pnpm install --frozen-lockfile
+pnpm up
+pnpm db:migrate
+```
+
+The Compose file binds PostgreSQL to `127.0.0.1:5433` and Mailpit to
+`http://localhost:8025` (SMTP port 1025). On its first initialization, the
+PostgreSQL volume also creates the separate `inkloom_test` database used by
+integration tests.
+
+The app runs inside Wrangler's local Worker runtime, which reads runtime secrets
+from `apps/web/.dev.vars`; the root `.env` is used by CLI scripts and the build.
+For the local defaults in `.env.example`, copy the Worker-required secrets into
+Wrangler's ignored local file:
+
+```sh
+grep -E '^(BETTER_AUTH_SECRET|ACCESS_CODE_PEPPER|IP_HASH_PEPPER|TURNSTILE_SECRET_KEY)=' .env > apps/web/.dev.vars
+```
+
+These are development-only sample values, not production credentials. If you
+customize `ADMIN_PATH`, set the same value in both `.env` and
+`apps/web/.dev.vars`: the route is selected at build time and checked again at
+runtime. Do not commit either local environment file.
+
+Then start the app:
+
+```sh
+pnpm dev
+```
+
+Open `http://localhost:5173`. Local mail sent through the default Mailpit
+transport is visible at `http://localhost:8025` and does not go to real
+recipients.
+
+### Tests and checks
+
+```sh
+pnpm test:unit       # Pure unit tests; no database required
+pnpm test            # Unit plus integration tests; integration tests use the local inkloom_test database
+pnpm test:security   # Security tests against the local test database
+pnpm test:e2e        # Browser journeys; requires the local services and Playwright Chromium
+pnpm typecheck
+pnpm lint
+pnpm format:check
+pnpm build
+```
+
+Integration and security tests migrate and truncate their isolated test
+database. Their setup refuses a non-local database or a database whose name
+does not contain `test`; do not point `TEST_DATABASE_URL` at data you need to
+keep. `pnpm test` intentionally excludes the security and end-to-end projects.
+
+### Code layout
+
+- `apps/web` contains the React Router server-rendered app and its Cloudflare
+  Worker entry point. The Worker serves the web app and `/api/*` from the same
+  origin.
+- `packages/api` provides the Hono API; `packages/core` contains shared domain
+  logic; `packages/db` owns the PostgreSQL schema and migrations; and
+  `packages/email` provides email transports and templates.
+- `e2e` contains Playwright browser journeys. Unit, integration, and security
+  tests are grouped by project in `vitest.config.ts`.
+
+The local environment contract and development-only values are documented in
+`.env.example`; deployed secrets and operational procedures are deliberately
+not included in this public repository.
+
 ---
 
 ## Contact

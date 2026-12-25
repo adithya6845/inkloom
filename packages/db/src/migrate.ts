@@ -6,9 +6,15 @@
  * so re-running is a no-op.
  */
 import { migrate } from "drizzle-orm/node-postgres/migrator";
+import { config as loadEnvFile } from "dotenv";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { createDb } from "./client";
+
+loadEnvFile({
+  path: path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../.env"),
+  quiet: true,
+});
 
 const migrationsFolder = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
